@@ -1,4 +1,5 @@
-ARG PYTHON_IMAGE=python:3.12-slim-bookworm
+ARG PYTHON_IMAGE=python:3.12-alpine
+
 
 FROM ${PYTHON_IMAGE} AS builder
 
@@ -8,8 +9,6 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
 
 WORKDIR /build
 
-# Install hash-verified Python dependencies
-
 COPY requirements.lock .
 
 RUN python -m venv /opt/venv \
@@ -18,22 +17,17 @@ RUN python -m venv /opt/venv \
         --require-hashes \
         -r requirements.lock
 
-
 # ============================================================
 # STAGE 2: HARDENED RUNTIME
 # ============================================================
 
 FROM ${PYTHON_IMAGE} AS runtime
 
-# OCI image metadata
-
 LABEL org.opencontainers.image.title="ThreatLog" \
       org.opencontainers.image.version="2.0.0" \
       org.opencontainers.image.authors="Nejamul Haque" \
       org.opencontainers.image.description="Security Log Analysis and Threat Intelligence Platform" \
       org.opencontainers.image.source="https://github.com/NejamulHaque/threat-log-parser"
-
-# Runtime configuration
 
 ENV PATH="/opt/venv/bin:${PATH}" \
     PYTHONUNBUFFERED=1 \
@@ -43,36 +37,24 @@ ENV PATH="/opt/venv/bin:${PATH}" \
 
 WORKDIR /app
 
-# ============================================================
-# OPERATING SYSTEM SECURITY UPDATES
-# ============================================================
+# Install available OS security updates
 
-RUN apt-get update \
-    && apt-get upgrade -y \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+RUN apk upgrade --no-cache
 
-# ============================================================
-# NON-ROOT USER CONFIGURATION
-# ============================================================
+# Create non-root user
 
-RUN groupadd --gid 10001 threatlog \
-    && useradd \
-        --uid 10001 \
-        --gid 10001 \
-        --no-create-home \
-        --shell /usr/sbin/nologin \
+RUN addgroup -S -g 10001 threatlog \
+    && adduser -S -D -H \
+        -u 10001 \
+        -G threatlog \
+        -s /sbin/nologin \
         threatlog
 
-# ============================================================
-# APPLICATION DEPENDENCIES
-# ============================================================
+# Copy application dependencies
 
 COPY --from=builder /opt/venv /opt/venv
 
-# ============================================================
-# APPLICATION SOURCE CODE
-# ============================================================
+# Copy application source
 
 COPY src/ ./src/
 COPY config/ ./config/
@@ -81,39 +63,28 @@ COPY scripts/healthcheck.py ./scripts/healthcheck.py
 COPY threat_parser.py .
 COPY logs/demo_access.log ./logs/demo_access.log
 
-# ============================================================
-# DIRECTORY PERMISSIONS
-# ============================================================
+# Configure writable directories
 
 RUN mkdir -p /app/data /app/reports \
     && chown -R threatlog:threatlog \
-        /app/data \
-        /app/reports \
-    && chmod 750 \
-        /app/data \
-        /app/reports
+        /app/data /app/reports \
+    && chmod 750 /app/data /app/reports
 
-# ============================================================
-# RUNTIME SECURITY
-# ============================================================
+# Verify essential runtime dependencies
+
+RUN python -c "import flask, yaml, rich, sqlite3, ssl; print('Runtime dependencies verified'); print('SQLite:', sqlite3.sqlite_version)"
+
+# Enforce non-root execution
 
 USER 10001:10001
 
 EXPOSE 8000
-
-# ============================================================
-# HEALTH MONITORING
-# ============================================================
 
 HEALTHCHECK --interval=30s \
             --timeout=5s \
             --start-period=20s \
             --retries=3 \
     CMD ["python", "scripts/healthcheck.py"]
-
-# ============================================================
-# PRODUCTION WSGI SERVER
-# ============================================================
 
 CMD ["gunicorn", \
      "--bind", "0.0.0.0:8000", \

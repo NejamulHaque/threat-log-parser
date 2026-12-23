@@ -1,0 +1,280 @@
+
+name: ThreatLog DevSecOps Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - development-v2
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-and-tests:
+    name: Code Quality and Testing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements-dev.lock
+
+      - name: Create report directory
+        run: mkdir -p reports/security
+
+      - name: Ruff linting
+        run: |
+          ruff check src dashboard tests scripts threat_parser.py
+
+      - name: Ruff formatting
+        run: |
+          ruff format --check src dashboard tests scripts threat_parser.py
+
+      - name: Automated tests and coverage
+        run: |
+          python -m pytest tests/ \
+            --cov=src \
+            --cov=dashboard \
+            --cov-fail-under=75 \
+            --cov-report=term-missing \
+            --cov-report=xml:reports/security/coverage.xml \
+            --cov-report=html \
+            --junitxml=reports/security/pytest.xml
+
+      - name: Upload testing reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testing-reports
+          path: |
+            reports/security/
+            htmlcov/
+          retention-days: 14
+
+  application-security:
+    name: Application Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements-dev.lock
+
+      - name: Create report directory
+        run: mkdir -p reports/security
+
+      - name: Bandit SAST scan
+        run: |
+          bandit -r src dashboard scripts \
+            -f json \
+            -o reports/security/bandit.json
+
+      - name: Dependency vulnerability audit
+        if: ${{ !cancelled() }}
+        run: |
+          pip-audit \
+            --format json \
+            --output reports/security/pip-audit.json
+
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: application-security-reports
+          path: reports/security/
+          retention-days: 14
+
+  secret-scanning:
+    name: Secret Detection
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+          GITLEAKS_ENABLE_SUMMARY: "true"
+
+  container-security:
+    name: Docker and Container Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    needs:
+      - quality-and-tests
+      - application-security
+      - secret-scanning
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build ThreatLog image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          load: true
+          push: false
+          tags: threatlog:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Create report directory
+        run: mkdir -p reports/security
+
+      - name: Trivy vulnerability scan
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: threatlog:ci
+          format: json
+          output: reports/security/trivy-report.json
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: false
+          timeout: "20m"
+
+      - name: Generate CycloneDX SBOM
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: threatlog:ci
+          format: cyclonedx
+          output: reports/security/threatlog-sbom.json
+          exit-code: "0"
+          timeout: "20m"
+
+      - name: Start hardened container
+        run: |
+          docker volume create threatlog-ci-data
+          docker volume create threatlog-ci-reports
+
+          docker run -d \
+            --name threatlog-ci \
+            --read-only \
+            --tmpfs /tmp:rw,size=64m,mode=1777 \
+            --cap-drop ALL \
+            --security-opt no-new-privileges:true \
+            --memory 512m \
+            --cpus 1 \
+            --pids-limit 100 \
+            --user 10001:10001 \
+            -e THREATLOG_SECRET="$(openssl rand -hex 32)" \
+            -v threatlog-ci-data:/app/data \
+            -v threatlog-ci-reports:/app/reports \
+            -p 127.0.0.1:8080:8000 \
+            threatlog:ci
+
+      - name: Container smoke tests
+        run: bash scripts/smoke_test.sh
+
+      - name: Verify non-root execution
+        run: |
+          test "$(docker exec threatlog-ci id -u)" = "10001"
+
+      - name: Verify CLI execution
+        run: |
+          docker exec threatlog-ci \
+            python threat_parser.py --version
+
+          docker exec threatlog-ci \
+            python threat_parser.py logs/demo_access.log \
+            --offline \
+            --format all \
+            --no-db
+
+      - name: Container diagnostics
+        if: failure()
+        run: |
+          docker ps -a
+          docker logs threatlog-ci || true
+
+      - name: Upload container security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: container-security-reports
+          path: reports/security/
+          retention-days: 14
+
+      - name: Clean up container
+        if: always()
+        run: |
+          docker rm -f threatlog-ci || true
+          docker volume rm threatlog-ci-data || true
+          docker volume rm threatlog-ci-reports || true
+
+  security-gate:
+    name: Final Security Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    if: always()
+
+    needs:
+      - quality-and-tests
+      - application-security
+      - secret-scanning
+      - container-security
+
+    steps:
+      - name: Verify all security gates
+        env:
+          QUALITY: ${{ needs.quality-and-tests.result }}
+          APPLICATION: ${{ needs.application-security.result }}
+          SECRETS: ${{ needs.secret-scanning.result }}
+          CONTAINER: ${{ needs.container-security.result }}
+        run: |
+          echo "Code quality: $QUALITY"
+          echo "Application security: $APPLICATION"
+          echo "Secret scanning: $SECRETS"
+          echo "Container security: $CONTAINER"
+
+          if [[ "$QUALITY" != "success" ||
+                "$APPLICATION" != "success" ||
+                "$SECRETS" != "success" ||
+                "$CONTAINER" != "success" ]]; then
+            echo "Security gate FAILED"
+            exit 1
+          fi
+
+          echo "All security gates PASSED"

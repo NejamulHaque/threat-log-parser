@@ -1,4 +1,3 @@
-
 import ipaddress
 import time
 from pathlib import Path
@@ -7,10 +6,7 @@ from urllib.request import urlopen
 
 
 class ThreatIntelligence:
-    FEED_URL = (
-        "https://raw.githubusercontent.com/"
-        "stamparm/ipsum/master/levels/1.txt"
-    )
+    FEED_URL = "https://raw.githubusercontent.com/stamparm/ipsum/master/levels/1.txt"
 
     CACHE_TTL = 86400
     MAX_FEED_SIZE = 20 * 1024 * 1024
@@ -18,9 +14,7 @@ class ThreatIntelligence:
     def __init__(self, cache_path=None, offline=False):
         root = Path(__file__).resolve().parents[1]
 
-        self.cache_path = Path(
-            cache_path or root / "data" / "threat_feed.txt"
-        )
+        self.cache_path = Path(cache_path or root / "data" / "threat_feed.txt")
 
         self.offline = offline
         self.malicious_ips: set[str] = set()
@@ -60,9 +54,7 @@ class ThreatIntelligence:
     def load_cache(self):
         try:
             if self.cache_path.exists():
-                content = self.cache_path.read_text(
-                    encoding="utf-8"
-                )
+                content = self.cache_path.read_text(encoding="utf-8")
 
                 self.malicious_ips = self.parse_feed(content)
                 self.source = "cache"
@@ -79,9 +71,7 @@ class ThreatIntelligence:
             with urlopen(  # nosec B310
                 self.FEED_URL, timeout=10
             ) as response:
-                content = response.read(
-                    self.MAX_FEED_SIZE + 1
-                )
+                content = response.read(self.MAX_FEED_SIZE + 1)
 
             if len(content) > self.MAX_FEED_SIZE:
                 return False
@@ -96,15 +86,11 @@ class ThreatIntelligence:
             self.source = "online"
 
             try:
-                self.cache_path.parent.mkdir(
-                    parents=True, exist_ok=True
-                )
+                self.cache_path.parent.mkdir(parents=True, exist_ok=True)
 
                 temporary = self.cache_path.with_suffix(".tmp")
 
-                temporary.write_text(
-                    decoded, encoding="utf-8"
-                )
+                temporary.write_text(decoded, encoding="utf-8")
 
                 temporary.replace(self.cache_path)
 
@@ -117,15 +103,11 @@ class ThreatIntelligence:
             return False
 
     def load(self):
-    if (self.offline or self.cache_is_valid()) and self.load_cache():
-        return len(self.malicious_ips)
+        if (self.offline or self.cache_is_valid()) and self.load_cache():
+            return len(self.malicious_ips)
 
-    if not self.offline and self.fetch_feed():
-        return len(self.malicious_ips)
-
-    self.load_cache()
-
-    return len(self.malicious_ips)
+        if not self.offline and self.fetch_feed():
+            return len(self.malicious_ips)
 
         self.load_cache()
 

@@ -1,0 +1,59 @@
+
+# Git
+.git
+.github
+
+# Virtual environments
+.venv
+venv
+env
+.venv/
+.venv-backup*/
+
+# Python cache
+__pycache__
+**/__pycache__
+*.pyc
+*.pyo
+
+# Testing and development
+tests/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+requirements-dev.txt
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local application data
+data/
+reports/
+*.db
+*.sqlite3
+*.db-wal
+*.db-shm
+
+# Security logs
+*.log
+!logs/demo_access.log
+
+# Legacy implementation
+legacy/
+threat_report.json
+
+# Operating system and IDE
+.DS_Store
+.vscode/
+.idea/
+
+# Documentation
+docs/
+README.md
+CHANGELOG.md
+SECURITY.md

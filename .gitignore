@@ -3,10 +3,12 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+.venv-backup*/
 
 # Environment secrets
 .env
 .env.*
+!.env.example
 
 # macOS
 .DS_Store
@@ -25,6 +27,7 @@ threat_report.json
 # Private logs
 *.log
 !sample_access.log
+!logs/demo_access.log
 
 # Testing
 .pytest_cache/

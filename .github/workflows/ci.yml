@@ -256,6 +256,7 @@ jobs:
       # ------------------------------------------------------
 
       - name: Build ThreatLog Docker image
+        id: docker-build
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -311,7 +312,7 @@ jobs:
       # ------------------------------------------------------
 
       - name: Generate sanitized Trivy security report
-        if: always()
+        if: ${{ !cancelled() && steps.docker-build.outcome == 'success' }}
         env:
           TRIVY_RAW_REPORT: ${{ runner.temp }}/trivy-raw.json
         run: |
@@ -530,7 +531,7 @@ jobs:
       # ------------------------------------------------------
 
       - name: Generate CycloneDX SBOM
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.docker-build.outcome == 'success' }}
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
@@ -539,7 +540,6 @@ jobs:
           output: reports/security/threatlog-sbom.json
           exit-code: "0"
           timeout: "20m"
-
       # ------------------------------------------------------
       # HARDENED CONTAINER EXECUTION
       # Runs only after preceding security steps succeed

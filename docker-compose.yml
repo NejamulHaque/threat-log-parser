@@ -1,13 +1,10 @@
-
-name: threatlog
-
 services:
   threatlog:
+    image: threatlog:2.0.0
+
     build:
       context: .
       dockerfile: Dockerfile
-
-    image: threatlog:2.0.0
 
     container_name: threatlog-soc
 
@@ -17,7 +14,12 @@ services:
       - "127.0.0.1:8080:8000"
 
     environment:
-      THREATLOG_SECRET: "${THREATLOG_SECRET:?Set THREATLOG_SECRET in .env}"
+
+      THREATLOG_SECRET: ${THREATLOG_SECRET:?Set THREATLOG_SECRET}
+
+      THREATLOG_HTTPS: ${THREATLOG_HTTPS:-0}
+
+      THREATLOG_RATE_LIMIT_STORAGE: memory://
 
     volumes:
       - threatlog-data:/app/data
@@ -54,9 +56,12 @@ services:
       - threatlog-network
 
 volumes:
+
   threatlog-data:
+
   threatlog-reports:
 
 networks:
+
   threatlog-network:
     driver: bridge

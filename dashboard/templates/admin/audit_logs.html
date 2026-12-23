@@ -1,0 +1,425 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <meta name="robots" content="noindex, nofollow">
+
+    <title>Security Audit Center | ThreatLog</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/audit.css') }}"
+    >
+
+    <script
+        src="{{ url_for('static', filename='js/audit.js') }}"
+        defer
+    ></script>
+</head>
+
+<body>
+
+<div class="app-layout">
+
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-icon">TL</div>
+
+            <div>
+                <h2>ThreatLog</h2>
+                <span>SOC PLATFORM</span>
+            </div>
+        </div>
+
+        <div class="nav-heading">WORKSPACE</div>
+
+        <nav class="navigation">
+
+            <a href="{{ url_for('index') }}">
+                SOC Dashboard
+            </a>
+
+            <a
+                href="{{ url_for('admin.audit_dashboard') }}"
+                class="active"
+                aria-current="page"
+            >
+                Security Audit
+            </a>
+
+        </nav>
+
+        <div class="sidebar-footer">
+            <span class="status-dot"></span>
+            Security Operations
+            <small>ThreatLog v2.0.0</small>
+        </div>
+
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+
+            <div>
+                <div class="eyebrow">
+                    ADMINISTRATION / SECURITY
+                </div>
+
+                <h1>Security Audit Center</h1>
+
+                <p>
+                    Monitor application security events
+                    and investigate suspicious activity.
+                </p>
+            </div>
+
+            <div class="account">
+
+                <div class="avatar">
+                    {{ current_user.username[0] | upper }}
+                </div>
+
+                <div>
+                    <strong>
+                        {{ current_user.username }}
+                    </strong>
+
+                    <span class="role">
+                        {{ current_user.role | upper }}
+                    </span>
+                </div>
+
+                <form
+                    action="{{ url_for('auth.logout') }}"
+                    method="POST"
+                >
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token }}"
+                    >
+
+                    <button
+                        type="submit"
+                        class="logout-button"
+                    >
+                        Logout
+                    </button>
+                </form>
+
+            </div>
+
+        </header>
+
+        <section class="section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Security Overview</h2>
+                    <p>Cumulative audit statistics</p>
+                </div>
+
+                <button
+                    id="refresh-button"
+                    class="secondary-button"
+                    type="button"
+                >
+                    Refresh data
+                </button>
+            </div>
+
+            <div class="metrics-grid">
+
+                <article class="metric-card">
+                    <span>Total audit events</span>
+                    <strong id="total-events" class="blue">
+                        —
+                    </strong>
+                    <small>Recorded security activities</small>
+                </article>
+
+                <article class="metric-card">
+                    <span>Successful logins</span>
+                    <strong id="successful-logins" class="green">
+                        —
+                    </strong>
+                    <small>Authenticated sessions</small>
+                </article>
+
+                <article class="metric-card">
+                    <span>Failed logins</span>
+                    <strong id="failed-logins" class="red">
+                        —
+                    </strong>
+                    <small>Authentication failures</small>
+                </article>
+
+                <article class="metric-card">
+                    <span>Access denied</span>
+                    <strong id="access-denied" class="amber">
+                        —
+                    </strong>
+                    <small>Permission violations</small>
+                </article>
+
+                <article class="metric-card">
+                    <span>CSRF failures</span>
+                    <strong id="csrf-failures" class="orange">
+                        —
+                    </strong>
+                    <small>Rejected security tokens</small>
+                </article>
+
+                <article class="metric-card">
+                    <span>Rate limit violations</span>
+                    <strong id="rate-limit-violations" class="purple">
+                        —
+                    </strong>
+                    <small>Excessive requests blocked</small>
+                </article>
+
+            </div>
+
+        </section>
+
+        <section class="charts-grid">
+
+            <article class="panel">
+                <h2>Severity Distribution</h2>
+                <p>Security events grouped by severity</p>
+
+                <div id="severity-chart" class="bar-chart">
+                    Loading...
+                </div>
+            </article>
+
+            <article class="panel">
+                <h2>Event Distribution</h2>
+                <p>Most frequently recorded activities</p>
+
+                <div id="event-chart" class="bar-chart">
+                    Loading...
+                </div>
+            </article>
+
+        </section>
+
+        <section class="panel section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Security Event History</h2>
+                    <p>Filter and investigate audit records</p>
+                </div>
+            </div>
+
+            <form id="filter-form" class="filters">
+
+                <label>
+                    Event type
+
+                    <select id="event-filter">
+                        <option value="">All events</option>
+
+                        {% for event in event_types %}
+                        <option value="{{ event }}">
+                            {{ event }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </label>
+
+                <label>
+                    Severity
+
+                    <select id="severity-filter">
+                        <option value="">All severities</option>
+
+                        {% for severity in severities %}
+                        <option value="{{ severity }}">
+                            {{ severity }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </label>
+
+                <label>
+                    Outcome
+
+                    <select id="outcome-filter">
+                        <option value="">All outcomes</option>
+
+                        {% for outcome in outcomes %}
+                        <option value="{{ outcome }}">
+                            {{ outcome }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </label>
+
+                <label>
+                    Username
+
+                    <input
+                        id="username-filter"
+                        type="text"
+                        maxlength="32"
+                        placeholder="Exact username"
+                        autocomplete="off"
+                    >
+                </label>
+
+                <button type="submit" class="primary-button">
+                    Apply filters
+                </button>
+
+                <button
+                    id="reset-filters"
+                    type="button"
+                    class="secondary-button"
+                >
+                    Reset
+                </button>
+
+            </form>
+
+            <div
+                id="audit-status"
+                class="status-message"
+                role="status"
+                aria-live="polite"
+            ></div>
+
+            <div class="table-wrapper">
+
+                <table class="audit-table">
+
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Event</th>
+                            <th>User</th>
+                            <th>Source IP</th>
+                            <th>Severity</th>
+                            <th>Outcome</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="audit-table-body">
+
+                        <tr>
+                            <td colspan="7" class="empty-state">
+                                Loading audit events...
+                            </td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <div class="pagination">
+
+                <span id="record-count">0 records</span>
+
+                <div class="pagination-controls">
+
+                    <button
+                        id="previous-page"
+                        class="secondary-button"
+                        type="button"
+                        disabled
+                    >
+                        Previous
+                    </button>
+
+                    <span id="page-indicator">Page 1</span>
+
+                    <button
+                        id="next-page"
+                        class="secondary-button"
+                        type="button"
+                        disabled
+                    >
+                        Next
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        
+<footer class="footer">
+
+    <p>
+        ThreatLog v2.0.0 · Security Audit Center
+    </p>
+
+    <div class="developer-credit">
+
+        Developed by
+
+        <a
+            href="https://nejamulhaque.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+        >
+            Nejamul Haque
+        </a>
+
+        <span>·</span>
+
+        <a
+            href="https://github.com/NejamulHaque/threat-log-parser"
+            target="_blank"
+            rel="noopener noreferrer"
+        >
+            Source Code
+        </a>
+
+    </div>
+
+</footer>
+
+
+    </main>
+
+</div>
+
+<dialog id="event-dialog" class="event-dialog">
+
+    <div class="section-heading">
+        <h2>Security Event Details</h2>
+
+        <button
+            id="close-dialog"
+            class="secondary-button"
+            type="button"
+        >
+            Close
+        </button>
+    </div>
+
+    <div id="event-details"></div>
+
+</dialog>
+
+<noscript>
+    JavaScript is required to display audit records.
+</noscript>
+
+</body>
+</html>

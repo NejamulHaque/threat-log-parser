@@ -1,0 +1,139 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="robots" content="noindex, nofollow">
+
+    <title>Secure Login | ThreatLog SOC</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/auth.css') }}">
+</head>
+
+<body>
+
+    <main class="auth-container">
+
+        <section class="auth-card">
+
+            <div class="brand">
+                <div class="brand-icon">
+                    <svg viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         aria-hidden="true">
+
+                        <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/>
+                        <path d="m9 12 2 2 4-4"/>
+
+                    </svg>
+                </div>
+
+                <h1>THREATLOG</h1>
+
+                <p class="subtitle">
+                    Security Operations Center
+                </p>
+            </div>
+
+            <div class="auth-heading">
+                <h2>Welcome back</h2>
+
+                <p>
+                    Authenticate to access your SOC workspace.
+                </p>
+            </div>
+
+            {% if error %}
+                <div class="error-message" role="alert">
+                    {{ error }}
+                </div>
+            {% endif %}
+
+            <form method="POST"
+                  action="{{ url_for('auth.login') }}">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token }}">
+
+                <div class="form-group">
+
+                    <label for="username">
+                        Username
+                    </label>
+
+                    <input type="text"
+                           id="username"
+                           name="username"
+                           placeholder="Enter your username"
+                           autocomplete="username"
+                           maxlength="32"
+                           required>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="password">
+                        Password
+                    </label>
+
+                    <input type="password"
+                           id="password"
+                           name="password"
+                           placeholder="Enter your password"
+                           autocomplete="current-password"
+                           maxlength="128"
+                           required>
+
+                </div>
+
+                <button type="submit" class="login-button">
+                    Sign in securely
+                </button>
+
+            </form>
+
+            <div class="security-notice">
+                Authorized personnel only
+            </div>
+
+            <div class="security-features">
+
+                <span>Argon2id</span>
+                <span>CSRF Protected</span>
+                <span>Secure Sessions</span>
+
+            </div>
+
+        </section>
+
+        <div class="login-developer">
+
+    <p>ThreatLog v2.0.0</p>
+
+    <span>
+        Designed and developed by
+
+        <a
+            href="https://nejamulhaque.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+        >
+            Nejamul Haque
+        </a>
+    </span>
+
+</div>
+
+    </main>
+
+</body>
+</html>

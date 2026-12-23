@@ -2268,3 +2268,286 @@ noscript p {
         transition: none;
     }
 }
+
+
+/* =========================================
+   Sticky Dashboard Header
+   ========================================= */
+
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+
+    padding: 18px 0;
+    margin-bottom: 24px;
+
+    background: #0b1220;
+    border-bottom: 1px solid #263449;
+}
+
+/* Prevent navigation targets from hiding
+   behind the sticky header */
+
+html {
+    scroll-padding-top: 120px;
+}
+
+section[id] {
+    scroll-margin-top: 120px;
+}
+
+/* Responsive header */
+
+@media (max-width: 768px) {
+    .topbar {
+        padding: 14px 0;
+        gap: 12px;
+    }
+}
+
+
+/* =========================================
+   Professional Dashboard Footer
+========================================= */
+
+.dashboard-footer {
+    width: 100%;
+    margin-top: 32px;
+    padding: 24px 0 16px;
+    border-top: 1px solid #263449;
+    color: #94a3b8;
+    box-sizing: border-box;
+}
+
+/* Main footer layout */
+
+.footer-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 24px;
+    padding-bottom: 20px;
+}
+
+/* Project branding */
+
+.footer-project {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+}
+
+.footer-brand {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    color: #38bdf8;
+}
+
+.footer-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #f1f5f9;
+    letter-spacing: -0.4px;
+}
+
+.footer-version {
+    font-size: 11px;
+    font-weight: 500;
+    color: #94a3b8;
+    background: #172235;
+    border: 1px solid #263449;
+    border-radius: 5px;
+    padding: 3px 7px;
+}
+
+.footer-description {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #94a3b8;
+}
+
+/* Developer profile */
+
+.footer-developer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 14px;
+    text-align: left;
+}
+
+.developer-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+
+    background: #123047;
+    border: 1px solid #24506b;
+    border-radius: 12px;
+
+    color: #38bdf8;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.developer-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+}
+
+.developer-info strong {
+    font-size: 14px;
+    font-weight: 600;
+    color: #e2e8f0;
+}
+
+.developer-role {
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+/* Developer links */
+
+.footer-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.footer-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    padding: 6px 10px;
+    background: #111c2c;
+    border: 1px solid #263449;
+    border-radius: 6px;
+
+    color: #38bdf8;
+    font-size: 11px;
+    font-weight: 500;
+    text-decoration: none;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.footer-links a:hover {
+    background: #153047;
+    border-color: #38bdf8;
+    color: #7dd3fc;
+}
+
+.footer-links a:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 3px;
+}
+
+/* Bottom copyright section */
+
+.footer-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+
+    padding-top: 16px;
+    border-top: 1px solid #1e293b;
+
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+.footer-security {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #4ade80;
+    font-weight: 500;
+}
+
+.footer-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 8px rgba(74, 222, 128, 0.3);
+}
+
+/* =========================================
+   Responsive Footer
+========================================= */
+
+@media (max-width: 768px) {
+
+    .dashboard-footer {
+        margin-top: 24px;
+        padding-top: 20px;
+    }
+
+    .footer-main {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 20px;
+    }
+
+    .footer-project,
+    .footer-developer {
+        width: 100%;
+    }
+
+    .footer-bottom {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+}
+
+@media (max-width: 480px) {
+
+    .footer-title {
+        font-size: 16px;
+    }
+
+    .developer-avatar {
+        width: 42px;
+        height: 42px;
+        font-size: 16px;
+    }
+
+    .footer-description {
+        font-size: 11px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .footer-links a {
+        transition: none;
+    }
+}

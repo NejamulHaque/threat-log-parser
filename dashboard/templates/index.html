@@ -1,0 +1,231 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <meta name="csrf-token"
+          content="{{ csrf_token }}">
+
+    <title>ThreatLog | Security Operations Center</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <script defer
+            src="{{ url_for('static', filename='js/dashboard.js') }}">
+    </script>
+</head>
+
+<body>
+
+<aside class="sidebar">
+
+    <div class="brand">
+        <div class="logo">TL</div>
+
+        <div>
+            <h2>THREATLOG</h2>
+            <span>SECURITY CONSOLE</span>
+        </div>
+    </div>
+
+    <p class="nav-label">WORKSPACE</p>
+
+    <nav>
+        <a href="#overview">◈ Overview</a>
+        <a href="#scanner">◎ Log Scanner</a>
+        <a href="#analytics">▥ Analytics</a>
+        <a href="#incidents">⚑ Incidents</a>
+        <a href="#reports">▤ Reports</a>
+    </nav>
+
+    <div class="sidebar-footer">
+        <span class="online-dot"></span>
+        Local Security Engine
+
+        <p>ThreatLog v2.0.0</p>
+        <p>Developed by Nejamul Haque</p>
+    </div>
+
+</aside>
+
+<main class="main">
+
+    <header class="topbar">
+        <div>
+            <p class="eyebrow">SECURITY OPERATIONS CENTER</p>
+            <h1>Threat Intelligence Dashboard</h1>
+            <p class="muted">
+                Monitor, detect and analyze security indicators.
+            </p>
+        </div>
+
+        <div class="system-status">
+            <span class="online-dot"></span>
+            <span id="system-status">Connecting...</span>
+        </div>
+    </header>
+
+    <section id="overview" class="metrics">
+
+        <article class="metric">
+            <p>Total Logs Analyzed</p>
+            <h2 id="total-logs">0</h2>
+            <span>Processed security events</span>
+        </article>
+
+        <article class="metric danger">
+            <p>Threat Indicators</p>
+            <h2 id="total-incidents">0</h2>
+            <span>Detected suspicious activity</span>
+        </article>
+
+        <article class="metric warning">
+            <p>Suspicious IPs</p>
+            <h2 id="unique-ips">0</h2>
+            <span>Unique incident sources</span>
+        </article>
+
+        <article class="metric success">
+            <p>Completed Scans</p>
+            <h2 id="total-scans">0</h2>
+            <span>Stored scan history</span>
+        </article>
+
+    </section>
+
+    <section id="scanner" class="panel">
+
+        <div class="section-heading">
+            <div>
+                <h2>Security Log Scanner</h2>
+                <p class="muted">
+                    Upload a supported log file for analysis.
+                </p>
+            </div>
+
+            <span class="tag">OFFLINE MODE</span>
+        </div>
+
+        <form id="upload-form">
+
+            <label class="upload-area" for="log-file">
+                <span class="upload-icon">⇧</span>
+                <strong>Select security log file</strong>
+                <span>LOG, TXT, JSON, JSONL · Up to 5 MB</span>
+                <span id="selected-file">No file selected</span>
+            </label>
+
+            <input type="file"
+                   id="log-file"
+                   accept=".log,.txt,.json,.jsonl"
+                   required>
+
+            <button id="scan-button" type="submit">
+                Analyze Security Logs
+            </button>
+
+        </form>
+
+        <p id="scan-status" role="status"></p>
+
+    </section>
+
+    <section id="analytics" class="analytics-grid">
+
+        <article class="panel">
+            <h2>Severity Distribution</h2>
+            <p class="muted">All stored incidents</p>
+
+            <canvas id="severity-chart"
+                    width="320"
+                    height="220">
+            </canvas>
+
+            <div id="severity-legend"></div>
+        </article>
+
+        <article class="panel">
+            <h2>Attack Distribution</h2>
+            <p class="muted">Latest scan indicators</p>
+
+            <canvas id="attack-chart"
+                    width="320"
+                    height="220">
+            </canvas>
+        </article>
+
+    </section>
+
+    <section id="incidents" class="panel">
+
+        <div class="section-heading">
+            <div>
+                <h2>Incident History</h2>
+                <p class="muted">
+                    Latest 100 stored incidents
+                </p>
+            </div>
+        </div>
+
+        <div class="filters">
+
+            <input type="search"
+                   id="search"
+                   placeholder="Search IP or indicator...">
+
+            <select id="severity-filter">
+                <option value="">All severities</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+            </select>
+
+        </div>
+
+        <div class="table-wrapper">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Source IP</th>
+                        <th>Attack Indicators</th>
+                        <th>Severity</th>
+                        <th>Feed Match</th>
+                        <th>Timestamp</th>
+                    </tr>
+                </thead>
+
+                <tbody id="incident-table"></tbody>
+            </table>
+
+        </div>
+
+    </section>
+
+    <section id="reports" class="panel">
+        <h2>Security Reports</h2>
+
+        <p class="muted">
+            Download reports from your latest scan.
+        </p>
+
+        <div id="report-links">
+            No reports generated in this session.
+        </div>
+    </section>
+
+    <footer>
+        ThreatLog v2.0 · Local Security Analytics
+        <br>
+        Security indicators require analyst verification.
+    </footer>
+
+</main>
+
+</body>
+</html>

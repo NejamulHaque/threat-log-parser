@@ -163,7 +163,7 @@ jobs:
         run: mkdir -p reports/security
 
       - name: Trivy vulnerability scan
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: threatlog:ci
           format: json
@@ -175,7 +175,7 @@ jobs:
 
       - name: Generate CycloneDX SBOM
         if: ${{ !cancelled() }}
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: threatlog:ci
           format: cyclonedx

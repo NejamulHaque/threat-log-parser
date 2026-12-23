@@ -1,0 +1,34 @@
+
+version: "2.0"
+
+rules:
+
+  - id: SQL001
+    name: SQL Injection
+    severity: HIGH
+    field: path
+    pattern: '(?i)\bunion\s+(?:all\s+)?select\b|\bor\s+1\s*=\s*1\b'
+
+  - id: XSS001
+    name: Cross-Site Scripting
+    severity: HIGH
+    field: path
+    pattern: '(?i)<script\b|javascript:|onerror\s*='
+
+  - id: PTR001
+    name: Path Traversal
+    severity: HIGH
+    field: path
+    pattern: '\.\.[/\\]'
+
+  - id: SCN001
+    name: Vulnerability Scanner Indicator
+    severity: MEDIUM
+    field: user_agent
+    pattern: '(?i)\b(nikto|sqlmap|masscan|dirbuster|gobuster|nmap)\b'
+
+  - id: CFG001
+    name: Sensitive File Access Attempt
+    severity: MEDIUM
+    field: path
+    pattern: '(?i)(?:^|/)(?:\.env|\.git/config)(?:$|[/?])'

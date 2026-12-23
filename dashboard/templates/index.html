@@ -1,231 +1,1016 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
 
     <meta name="viewport"
-          content="width=device-width, initial-scale=1">
+          content="width=device-width, initial-scale=1.0">
 
     <meta name="csrf-token"
           content="{{ csrf_token }}">
+
+    <meta name="robots"
+          content="noindex, nofollow">
+
+    <meta name="theme-color"
+          content="#0b1220">
 
     <title>ThreatLog | Security Operations Center</title>
 
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style.css') }}">
 
-    <script defer
-            src="{{ url_for('static', filename='js/dashboard.js') }}">
+    <script
+        src="{{ url_for('static', filename='js/dashboard.js') }}"
+        defer>
     </script>
 </head>
 
 <body>
 
-<aside class="sidebar">
+    <div class="app-layout">
 
-    <div class="brand">
-        <div class="logo">TL</div>
+        <!-- ==========================================
+             SIDEBAR
+        =========================================== -->
 
-        <div>
-            <h2>THREATLOG</h2>
-            <span>SECURITY CONSOLE</span>
-        </div>
-    </div>
+        <aside class="sidebar">
 
-    <p class="nav-label">WORKSPACE</p>
+            <div class="brand">
 
-    <nav>
-        <a href="#overview">◈ Overview</a>
-        <a href="#scanner">◎ Log Scanner</a>
-        <a href="#analytics">▥ Analytics</a>
-        <a href="#incidents">⚑ Incidents</a>
-        <a href="#reports">▤ Reports</a>
-    </nav>
+                <div class="brand-icon">
+                    <svg width="32"
+                         height="32"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         aria-hidden="true">
 
-    <div class="sidebar-footer">
-        <span class="online-dot"></span>
-        Local Security Engine
+                        <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/>
+                        <path d="m9 12 2 2 4-4"/>
 
-        <p>ThreatLog v2.0.0</p>
-        <p>Developed by Nejamul Haque</p>
-    </div>
+                    </svg>
+                </div>
 
-</aside>
+                <div class="brand-text">
+                    <h2>ThreatLog</h2>
+                    <span>SOC PLATFORM</span>
+                </div>
 
-<main class="main">
-
-    <header class="topbar">
-        <div>
-            <p class="eyebrow">SECURITY OPERATIONS CENTER</p>
-            <h1>Threat Intelligence Dashboard</h1>
-            <p class="muted">
-                Monitor, detect and analyze security indicators.
-            </p>
-        </div>
-
-        <div class="system-status">
-            <span class="online-dot"></span>
-            <span id="system-status">Connecting...</span>
-        </div>
-    </header>
-
-    <section id="overview" class="metrics">
-
-        <article class="metric">
-            <p>Total Logs Analyzed</p>
-            <h2 id="total-logs">0</h2>
-            <span>Processed security events</span>
-        </article>
-
-        <article class="metric danger">
-            <p>Threat Indicators</p>
-            <h2 id="total-incidents">0</h2>
-            <span>Detected suspicious activity</span>
-        </article>
-
-        <article class="metric warning">
-            <p>Suspicious IPs</p>
-            <h2 id="unique-ips">0</h2>
-            <span>Unique incident sources</span>
-        </article>
-
-        <article class="metric success">
-            <p>Completed Scans</p>
-            <h2 id="total-scans">0</h2>
-            <span>Stored scan history</span>
-        </article>
-
-    </section>
-
-    <section id="scanner" class="panel">
-
-        <div class="section-heading">
-            <div>
-                <h2>Security Log Scanner</h2>
-                <p class="muted">
-                    Upload a supported log file for analysis.
-                </p>
             </div>
 
-            <span class="tag">OFFLINE MODE</span>
-        </div>
-
-        <form id="upload-form">
-
-            <label class="upload-area" for="log-file">
-                <span class="upload-icon">⇧</span>
-                <strong>Select security log file</strong>
-                <span>LOG, TXT, JSON, JSONL · Up to 5 MB</span>
-                <span id="selected-file">No file selected</span>
-            </label>
-
-            <input type="file"
-                   id="log-file"
-                   accept=".log,.txt,.json,.jsonl"
-                   required>
-
-            <button id="scan-button" type="submit">
-                Analyze Security Logs
-            </button>
-
-        </form>
-
-        <p id="scan-status" role="status"></p>
-
-    </section>
-
-    <section id="analytics" class="analytics-grid">
-
-        <article class="panel">
-            <h2>Severity Distribution</h2>
-            <p class="muted">All stored incidents</p>
-
-            <canvas id="severity-chart"
-                    width="320"
-                    height="220">
-            </canvas>
-
-            <div id="severity-legend"></div>
-        </article>
-
-        <article class="panel">
-            <h2>Attack Distribution</h2>
-            <p class="muted">Latest scan indicators</p>
-
-            <canvas id="attack-chart"
-                    width="320"
-                    height="220">
-            </canvas>
-        </article>
-
-    </section>
-
-    <section id="incidents" class="panel">
-
-        <div class="section-heading">
-            <div>
-                <h2>Incident History</h2>
-                <p class="muted">
-                    Latest 100 stored incidents
-                </p>
+            <div class="sidebar-label">
+                WORKSPACE
             </div>
-        </div>
 
-        <div class="filters">
+            <nav class="navigation" aria-label="Main navigation">
 
-            <input type="search"
-                   id="search"
-                   placeholder="Search IP or indicator...">
+                {% if can("dashboard:view") %}
 
-            <select id="severity-filter">
-                <option value="">All severities</option>
-                <option value="HIGH">High</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="LOW">Low</option>
-            </select>
+                    <a href="#overview"
+                       class="nav-link active">
+                        Overview
+                    </a>
 
-        </div>
+                {% endif %}
 
-        <div class="table-wrapper">
+                {% if can("logs:scan") and can("reports:generate") %}
 
-            <table>
-                <thead>
-                    <tr>
-                        <th>Source IP</th>
-                        <th>Attack Indicators</th>
-                        <th>Severity</th>
-                        <th>Feed Match</th>
-                        <th>Timestamp</th>
-                    </tr>
-                </thead>
+                    <a href="#scanner"
+                       class="nav-link">
+                        Log Scanner
+                    </a>
 
-                <tbody id="incident-table"></tbody>
-            </table>
+                {% endif %}
 
-        </div>
+                {% if can("incidents:view") %}
 
-    </section>
+                    <a href="#incidents"
+                       class="nav-link">
+                        Security Incidents
+                    </a>
 
-    <section id="reports" class="panel">
-        <h2>Security Reports</h2>
+                {% endif %}
 
-        <p class="muted">
-            Download reports from your latest scan.
+                <a href="#analytics"
+                   class="nav-link">
+                    Threat Analytics
+                </a>
+
+                {% if can("reports:download") %}
+
+                    <a href="#reports"
+                       class="nav-link">
+                        Security Reports
+                    </a>
+
+                {% endif %}
+
+            </nav>
+
+            <!-- ADMINISTRATION -->
+
+            {% if can("users:manage") or can("audit:view") or can("settings:manage") %}
+
+                <div class="sidebar-label">ADMINISTRATION</div>
+
+                <nav class="navigation" aria-label="Administration">
+
+                    {% if can("users:manage") %}
+                        <span class="nav-link disabled" aria-disabled="true">
+                            User Management · Planned
+                        </span>
+                    {% endif %}
+
+                    {% if can("audit:view") %}
+                        <a href="{{ url_for('admin.audit_dashboard') }}" class="nav-link">
+                            Audit Logs
+                        </a>
+                    {% endif %}
+
+                    {% if can("settings:manage") %}
+                        <span class="nav-link disabled" aria-disabled="true">
+                            System Settings · Planned
+                        </span>
+                    {% endif %}
+
+                </nav>
+
+            {% endif %}
+
+            <div class="sidebar-footer">
+
+                <div class="system-info">
+
+                    <span class="status-dot"></span>
+
+                    <span id="system-status"
+                          role="status">
+                        Checking system...
+                    </span>
+
+                </div>
+
+                <p>ThreatLog v2.0.0</p>
+
+                <small>
+                    Security Intelligence Platform
+                </small>
+
+            </div>
+
+        </aside>
+
+
+        <!-- ==========================================
+             MAIN WORKSPACE
+        =========================================== -->
+
+        <main class="main-content">
+
+            <!-- HEADER -->
+
+            <header class="topbar">
+
+                <div class="page-heading">
+
+                    <span class="eyebrow">
+                        SECURITY OPERATIONS CENTER
+                    </span>
+
+                    <h1>Security Dashboard</h1>
+
+                    <p>
+                        Monitor, analyze and investigate
+                        suspicious log activity.
+                    </p>
+
+                </div>
+
+                <!-- AUTHENTICATED ACCOUNT -->
+
+                <div class="account-panel">
+
+                    <div class="account-avatar"
+                         aria-hidden="true">
+
+                        {{ current_user.username[0] | upper }}
+
+                    </div>
+
+                    <div class="account-details">
+
+                        <span class="account-name">
+                            {{ current_user.username }}
+                        </span>
+
+                        <span class="account-role role-{{ current_user.role }}">
+                            {{ current_user.role | upper }}
+                        </span>
+
+                    </div>
+
+                    <form method="POST"
+                          action="{{ url_for('auth.logout') }}">
+
+                        <input type="hidden"
+                               name="csrf_token"
+                               value="{{ csrf_token }}">
+
+                        <button type="submit"
+                                class="logout-button">
+                            Sign out
+                        </button>
+
+                    </form>
+
+                </div>
+
+            </header>
+
+
+            <!-- ======================================
+                 OVERVIEW
+            ======================================= -->
+
+            <section id="overview"
+                     class="dashboard-section">
+
+                <div class="section-heading">
+
+                    <div>
+                        <h2>Security Overview</h2>
+
+                        <p>
+                            Cumulative security monitoring statistics.
+                        </p>
+                    </div>
+
+                    <span class="section-badge">
+                        Authenticated workspace
+                    </span>
+
+                </div>
+
+                <div class="metrics-grid stats-grid">
+
+                    <!-- TOTAL LOGS -->
+
+                    <article class="metric-card stat-card">
+
+                        <div class="metric-header">
+
+                            <span>Total Logs Analyzed</span>
+
+                            <span class="metric-icon blue">
+                                <svg width="22"
+                                     height="22"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="1.8"
+                                     aria-hidden="true">
+
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                    <path d="M14 2v6h6"/>
+                                    <path d="M8 13h8M8 17h8"/>
+
+                                </svg>
+                            </span>
+
+                        </div>
+
+                        <strong id="total-logs"
+                                class="metric-value stat-value">
+                            —
+                        </strong>
+
+                        <p class="metric-description">
+                            Processed log entries
+                        </p>
+
+                    </article>
+
+
+                    <!-- INCIDENTS -->
+
+                    <article class="metric-card stat-card">
+
+                        <div class="metric-header">
+
+                            <span>Detected Incidents</span>
+
+                            <span class="metric-icon red">
+
+                                <svg width="22"
+                                     height="22"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="1.8"
+                                     aria-hidden="true">
+
+                                    <path d="M10.3 3.9 2.1 18a2 2 0 0 0 1.7 3h16.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>
+                                    <path d="M12 9v4M12 17h.01"/>
+
+                                </svg>
+
+                            </span>
+
+                        </div>
+
+                        <strong id="total-incidents"
+                                class="metric-value stat-value">
+                            —
+                        </strong>
+
+                        <p class="metric-description">
+                            Flagged security events
+                        </p>
+
+                    </article>
+
+
+                    <!-- SUSPICIOUS IP ADDRESSES -->
+
+                    <article class="metric-card stat-card">
+
+                        <div class="metric-header">
+
+                            <span>Suspicious IPs</span>
+
+                            <span class="metric-icon amber">
+
+                                <svg width="22"
+                                     height="22"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="1.8"
+                                     aria-hidden="true">
+
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <path d="M2 12h20"/>
+                                    <path d="M12 2a15 15 0 0 1 0 20"/>
+                                    <path d="M12 2a15 15 0 0 0 0 20"/>
+
+                                </svg>
+
+                            </span>
+
+                        </div>
+
+                        <strong id="unique-ips"
+                                class="metric-value stat-value">
+                            —
+                        </strong>
+
+                        <p class="metric-description">
+                            Unique flagged source addresses
+                        </p>
+
+                    </article>
+
+
+                    <!-- COMPLETED SCANS -->
+
+                    <article class="metric-card stat-card">
+
+                        <div class="metric-header">
+
+                            <span>Completed Scans</span>
+
+                            <span class="metric-icon green">
+
+                                <svg width="22"
+                                     height="22"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="1.8"
+                                     aria-hidden="true">
+
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <path d="m8 12 3 3 5-6"/>
+
+                                </svg>
+
+                            </span>
+
+                        </div>
+
+                        <strong id="total-scans"
+                                class="metric-value stat-value">
+                            —
+                        </strong>
+
+                        <p class="metric-description">
+                            Recorded analysis sessions
+                        </p>
+
+                    </article>
+
+                </div>
+
+            </section>
+
+
+            <!-- ======================================
+                 ROLE-BASED LOG SCANNER
+            ======================================= -->
+
+            {% if can("logs:scan") and can("reports:generate") %}
+
+                <section id="scanner"
+                         class="dashboard-section panel">
+
+                    <div class="section-heading panel-header">
+
+                        <div>
+
+                            <h2>Security Log Scanner</h2>
+
+                            <p>
+                                Upload access logs for threat detection,
+                                IP reputation checks and incident correlation.
+                            </p>
+
+                        </div>
+
+                        <span class="section-badge">
+                            Authorized access
+                        </span>
+
+                    </div>
+
+                    <form id="upload-form"
+                          method="POST"
+                          enctype="multipart/form-data">
+
+                        <div class="upload-area">
+
+                            <div class="upload-icon">
+
+                                <svg width="44"
+                                     height="44"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="1.5"
+                                     aria-hidden="true">
+
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <path d="m17 8-5-5-5 5"/>
+                                    <path d="M12 3v12"/>
+
+                                </svg>
+
+                            </div>
+
+                            <h3>Select a security log</h3>
+
+                            <p>
+                                Apache, Nginx or supported JSON logs
+                            </p>
+
+                            <label for="log-file"
+                                   class="file-label">
+                                Choose log file
+                            </label>
+
+                            <input type="file"
+                                   id="log-file"
+                                   name="file"
+                                   accept=".log,.txt,.json,.jsonl"
+                                   required>
+
+                            <p id="selected-file"
+                               class="selected-file"
+                               aria-live="polite">
+                                No file selected
+                            </p>
+
+                            <small class="upload-hint">
+                                Supported formats: LOG, TXT, JSON, JSONL.
+                                Maximum request size: 5 MB.
+                            </small>
+
+                        </div>
+
+                        <div class="scan-actions">
+
+                            <button type="submit"
+                                    id="scan-button"
+                                    class="primary-button btn-primary">
+
+                                Analyze Security Logs
+
+                            </button>
+
+                            <p id="scan-status"
+                               class="scan-status"
+                               role="status"
+                               aria-live="polite">
+
+                                Ready for analysis.
+
+                            </p>
+
+                        </div>
+
+                    </form>
+
+                    <div class="security-note">
+
+                        <strong>Data handling:</strong>
+
+                        Uploaded files are processed temporarily.
+                        Incident metadata and generated reports
+                        may be retained by the application.
+
+                        Upload only logs you are authorized to analyze.
+
+                    </div>
+
+                </section>
+
+            {% else %}
+
+                <!-- VIEWER ROLE -->
+
+                <section class="access-notice">
+
+                    <h3>Read-only workspace</h3>
+
+                    <p>
+                        You are signed in with the Viewer role.
+                        You can monitor dashboard statistics,
+                        review threat analytics and investigate
+                        recorded security incidents.
+                    </p>
+
+                    <p>
+                        Log scanning and report downloads require
+                        Analyst or Administrator permissions.
+                    </p>
+
+                </section>
+
+            {% endif %}
+
+
+            <!-- ======================================
+                 THREAT ANALYTICS
+            ======================================= -->
+
+            <section id="analytics"
+                     class="dashboard-section">
+
+                <div class="section-heading">
+
+                    <div>
+
+                        <h2>Threat Analytics</h2>
+
+                        <p>
+                            Visual breakdown of detected security events.
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <div class="charts-grid">
+
+                    <!-- SEVERITY CHART -->
+
+                    <article class="panel chart-card">
+
+                        <div class="panel-header">
+
+                            <h3>Severity Distribution</h3>
+
+                            <p>
+                                Incident classification by severity.
+                            </p>
+
+                        </div>
+
+                        <div class="chart-container">
+
+                            <canvas id="severity-chart"
+                                    width="420"
+                                    height="260"
+                                    role="img"
+                                    aria-label="Incident severity distribution">
+
+                                Incident severity chart.
+
+                            </canvas>
+
+                        </div>
+
+                        <div id="severity-legend"
+                             class="chart-legend">
+
+                        </div>
+
+                    </article>
+
+
+                    <!-- ATTACK DISTRIBUTION -->
+
+                    <article class="panel chart-card">
+
+                        <div class="panel-header">
+
+                            <h3>Attack Distribution</h3>
+
+                            <p>
+                                Detected attack categories from
+                                available incident or scan data.
+                            </p>
+
+                        </div>
+
+                        <div class="chart-container">
+
+                            <canvas id="attack-chart"
+                                    width="420"
+                                    height="260"
+                                    role="img"
+                                    aria-label="Detected attack distribution">
+
+                                Attack distribution chart.
+
+                            </canvas>
+
+                        </div>
+
+                    </article>
+
+                </div>
+
+            </section>
+
+
+            <!-- ======================================
+                 SECURITY INCIDENTS
+            ======================================= -->
+
+            {% if can("incidents:view") %}
+
+                <section id="incidents"
+                         class="dashboard-section panel">
+
+                    <div class="section-heading panel-header">
+
+                        <div>
+
+                            <h2>Security Incidents</h2>
+
+                            <p>
+                                Review and filter detected
+                                suspicious activity.
+                            </p>
+
+                        </div>
+
+                        <span class="section-badge">
+                            Incident history
+                        </span>
+
+                    </div>
+
+                    <!-- INCIDENT FILTERS -->
+
+                    <div class="table-controls filters">
+
+                        <div class="search-group">
+
+                            <label for="search">
+                                Search incidents
+                            </label>
+
+                            <input type="search"
+                                   id="search"
+                                   placeholder="Search IP or attack type..."
+                                   autocomplete="off">
+
+                        </div>
+
+                        <div class="filter-group">
+
+                            <label for="severity-filter">
+                                Severity
+                            </label>
+
+                            <select id="severity-filter">
+
+                                <option value="all">
+                                    All severities
+                                </option>
+
+                                <option value="HIGH">
+                                    High
+                                </option>
+
+                                <option value="MEDIUM">
+                                    Medium
+                                </option>
+
+                                <option value="LOW">
+                                    Low
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- INCIDENT TABLE -->
+
+                    <div class="table-wrapper">
+
+                        <table class="incident-table">
+
+                            <thead>
+
+                                <tr>
+                                    <th scope="col">Line</th>
+                                    <th scope="col">Source IP</th>
+                                    <th scope="col">Timestamp</th>
+                                    <th scope="col">Attack Type</th>
+                                    <th scope="col">Severity</th>
+                                    <th scope="col">IP Reputation</th>
+                                </tr>
+
+                            </thead>
+
+                            <tbody id="incident-table">
+
+                                <tr>
+
+                                    <td colspan="6"
+                                        class="empty-state">
+
+                                        Loading security incidents...
+
+                                    </td>
+
+                                </tr>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                    <div class="table-footer">
+
+                        <small>
+                            Recent detected incidents.
+                            Automated findings require analyst verification.
+                        </small>
+
+                    </div>
+
+                </section>
+
+            {% endif %}
+
+
+            <!-- ======================================
+                 SECURITY REPORTS
+            ======================================= -->
+
+            {% if can("reports:download") %}
+
+                <section id="reports"
+                         class="dashboard-section panel">
+
+                    <div class="section-heading panel-header">
+
+                        <div>
+
+                            <h2>Security Reports</h2>
+
+                            <p>
+                                Download reports generated by
+                                the latest successful analysis.
+                            </p>
+
+                        </div>
+
+                        <span class="section-badge">
+                            Restricted access
+                        </span>
+
+                    </div>
+
+                    <div class="report-formats">
+
+                        <span class="format-badge">
+                            JSON
+                        </span>
+
+                        <span class="format-badge">
+                            CSV
+                        </span>
+
+                        <span class="format-badge">
+                            HTML
+                        </span>
+
+                    </div>
+
+                    <div id="report-links"
+                         class="report-links"
+                         aria-live="polite">
+
+                        <p class="empty-state">
+
+                            Run a log analysis to generate
+                            downloadable security reports.
+
+                        </p>
+
+                    </div>
+
+                    <div class="security-note">
+
+                        <strong>Confidentiality:</strong>
+
+                        Security reports may contain sensitive
+                        network and incident information.
+                        Share them only with authorized personnel.
+
+                    </div>
+
+                </section>
+
+            {% endif %}
+
+
+            <!-- ======================================
+                 SECURITY INFORMATION
+            ======================================= -->
+
+            <section class="dashboard-section panel">
+
+                <div class="section-heading">
+
+                    <div>
+
+                        <h2>Security Architecture</h2>
+
+                        <p>
+                            Application security controls.
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <div class="security-grid">
+
+                    <article class="security-card">
+
+                        <h3>Authentication</h3>
+
+                        <p>Flask-Login and Argon2id password hashing.</p>
+
+                    </article>
+
+                    <article class="security-card">
+
+                        <h3>Access Control</h3>
+
+                        <p>Server-side role-based authorization.</p>
+
+                    </article>
+
+                    <article class="security-card">
+
+                        <h3>Request Protection</h3>
+
+                        <p>CSRF validation and security headers.</p>
+
+                    </article>
+
+                    <article class="security-card">
+
+                        <h3>Threat Intelligence</h3>
+
+                        <p>Rule-based detection and cached IP reputation.</p>
+
+                    </article>
+
+                </div>
+
+            </section>
+
+
+            
+<footer class="dashboard-footer">
+
+    <div class="footer-project">
+
+        <strong>ThreatLog v2.0.0</strong>
+
+        <p>
+            Security Operations, Threat Intelligence
+            and DevSecOps Automation Platform.
         </p>
 
-        <div id="report-links">
-            No reports generated in this session.
+        <small>Authorized use only.</small>
+
+    </div>
+
+    <div class="footer-developer">
+
+        <div class="developer-avatar" aria-hidden="true">
+            NH
         </div>
-    </section>
 
-    <footer>
-        ThreatLog v2.0 · Local Security Analytics
-        <br>
-        Security indicators require analyst verification.
-    </footer>
+        <div class="developer-info">
 
-</main>
+            <strong>Nejamul Haque</strong>
+
+            <p>Developer | DevSecOps Enthusiast</p>
+
+            <div class="developer-links">
+
+                <a
+                    href="https://nejamulhaque.vercel.app"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="developer-link"
+                >
+                    <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        aria-hidden="true"
+                    >
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M2 12h20"/>
+                        <path d="M12 2a15 15 0 0 1 0 20"/>
+                        <path d="M12 2a15 15 0 0 0 0 20"/>
+                    </svg>
+
+                    Portfolio
+                </a>
+
+                <a
+                    href="https://github.com/NejamulHaque/threat-log-parser"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="developer-link"
+                >
+                    <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        aria-hidden="true"
+                    >
+                        <path d="m8 6-6 6 6 6"/>
+                        <path d="m16 6 6 6-6 6"/>
+                        <path d="m14 4-4 16"/>
+                    </svg>
+
+                    Source Code
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</footer>
+
+
+    <noscript>
+
+        <p>
+            JavaScript is required for interactive threat
+            analysis and dashboard visualization.
+        </p>
+
+    </noscript>
 
 </body>
+
 </html>

@@ -1,0 +1,3 @@
+# OWASP ZAP baseline rule configuration.
+# Review findings before adding exceptions.
+# No security rules are suppressed initially.

@@ -1,0 +1,95 @@
+
+name: ThreatLog DAST Security Testing
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  zap-baseline:
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build ThreatLog
+        run: |
+          docker build -t threatlog:dast .
+
+      - name: Prepare isolated environment
+        run: |
+          docker network create threatlog-dast
+          docker volume create threatlog-dast-data
+          docker volume create threatlog-dast-reports
+
+          mkdir -p reports/zap
+          chmod 777 reports/zap
+
+      - name: Start ThreatLog
+        run: |
+          SECRET=$(openssl rand -hex 32)
+          echo "::add-mask::$SECRET"
+
+          docker run -d \
+            --name threatlog-dast \
+            --network threatlog-dast \
+            --read-only \
+            --tmpfs /tmp:rw,size=64m,mode=1777 \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --memory 512m \
+            --cpus 1 \
+            --pids-limit 100 \
+            -e THREATLOG_SECRET="$SECRET" \
+            -v threatlog-dast-data:/app/data \
+            -v threatlog-dast-reports:/app/reports \
+            threatlog:dast
+
+      - name: Verify application health
+        run: |
+          for attempt in $(seq 1 30); do
+            if docker exec threatlog-dast \
+              python scripts/healthcheck.py; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Run OWASP ZAP baseline
+        run: |
+          docker run --rm \
+            --network threatlog-dast \
+            -v "$PWD/reports/zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py \
+            -t http://threatlog-dast:8000 \
+            -r zap-report.html \
+            -J zap-report.json \
+            -w zap-report.md
+
+      - name: Upload DAST reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: threatlog-dast-report
+          path: reports/zap/
+          retention-days: 14
+
+      - name: Cleanup
+        if: always()
+        run: |
+          docker rm -f threatlog-dast || true
+          docker volume rm threatlog-dast-data || true
+          docker volume rm threatlog-dast-reports || true
+          docker network rm threatlog-dast || true

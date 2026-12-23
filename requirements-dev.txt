@@ -1,7 +1,13 @@
+
 -r requirements.txt
 
+# Automated testing
 pytest
 pytest-cov
+
+# Code quality
+ruff
+
+# Security testing
 bandit
 pip-audit
-ruff

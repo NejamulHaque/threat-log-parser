@@ -1,4 +1,13 @@
+# Web application
 Flask>=3.1,<4
-rich>=13.9,<15
-PyYAML>=6.0.2,<7
 gunicorn>=23,<24
+
+# Authentication and security
+Flask-Login>=0.6.3,<1
+Flask-Limiter>=3.8,<5
+Flask-WTF>=1.2,<2
+argon2-cffi>=23.1,<26
+
+# Configuration and CLI
+PyYAML>=6.0.2,<7
+rich>=13.9,<15

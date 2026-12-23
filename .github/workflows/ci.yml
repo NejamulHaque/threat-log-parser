@@ -1,14 +1,20 @@
 
 name: ThreatLog DevSecOps Pipeline
 
+# ============================================================
+# WORKFLOW TRIGGERS
+# ============================================================
+
 on:
   push:
     branches:
       - main
       - development-v2
+
   pull_request:
     branches:
       - main
+
   workflow_dispatch:
 
 permissions:
@@ -21,13 +27,14 @@ concurrency:
 env:
   PYTHON_VERSION: "3.12"
   IMAGE_NAME: threatlog:ci
+  PYTHON_IMAGE: python:3.12-slim-bookworm
   COVERAGE_THRESHOLD: "75"
 
 jobs:
 
-  # ==========================================
+  # ==========================================================
   # JOB 1: CODE QUALITY AND AUTOMATED TESTING
-  # ==========================================
+  # ==========================================================
 
   quality-and-tests:
     name: Code Quality and Testing
@@ -35,6 +42,7 @@ jobs:
     timeout-minutes: 15
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -46,7 +54,9 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --require-hashes -r requirements-dev.lock
+          python -m pip install \
+            --require-hashes \
+            -r requirements-dev.lock
 
       - name: Create report directory
         run: mkdir -p reports/security
@@ -57,7 +67,8 @@ jobs:
 
       - name: Ruff formatting
         run: |
-          ruff format --check src dashboard tests scripts threat_parser.py
+          ruff format --check \
+            src dashboard tests scripts threat_parser.py
 
       - name: Automated tests and coverage
         run: |
@@ -81,9 +92,9 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
-  # ==========================================
+  # ==========================================================
   # JOB 2: APPLICATION SECURITY
-  # ==========================================
+  # ==========================================================
 
   application-security:
     name: Application Security
@@ -91,6 +102,7 @@ jobs:
     timeout-minutes: 15
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -102,14 +114,16 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --require-hashes -r requirements-dev.lock
+          python -m pip install \
+            --require-hashes \
+            -r requirements-dev.lock
 
       - name: Create report directory
         run: mkdir -p reports/security
 
       - name: Bandit SAST scan
         run: |
-          bandit -r src dashboard scripts \
+          bandit -r src dashboard scripts threat_parser.py \
             -f json \
             -o reports/security/bandit.json
 
@@ -188,9 +202,9 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
-  # ==========================================
+  # ==========================================================
   # JOB 3: SECRET DETECTION
-  # ==========================================
+  # ==========================================================
 
   secret-scanning:
     name: Secret Detection
@@ -198,6 +212,7 @@ jobs:
     timeout-minutes: 10
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -211,9 +226,9 @@ jobs:
           GITLEAKS_ENABLE_SUMMARY: "true"
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
 
-  # ==========================================
+  # ==========================================================
   # JOB 4: DOCKER AND CONTAINER SECURITY
-  # ==========================================
+  # ==========================================================
 
   container-security:
     name: Docker and Container Security
@@ -226,6 +241,7 @@ jobs:
       - secret-scanning
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -235,6 +251,10 @@ jobs:
       - name: Create report directory
         run: mkdir -p reports/security
 
+      # ------------------------------------------------------
+      # FRESH DOCKER IMAGE BUILD
+      # ------------------------------------------------------
+
       - name: Build ThreatLog Docker image
         uses: docker/build-push-action@v6
         with:
@@ -243,8 +263,10 @@ jobs:
           load: true
           push: false
           pull: true
+          no-cache: true
           tags: ${{ env.IMAGE_NAME }}
-          cache-from: type=gha
+          build-args: |
+            PYTHON_IMAGE=${{ env.PYTHON_IMAGE }}
           cache-to: type=gha,mode=max
 
       - name: Inspect Docker image
@@ -254,7 +276,21 @@ jobs:
           docker image inspect "${IMAGE_NAME}" \
             --format='Image ID: {{.Id}} | User: {{.Config.User}} | OS: {{.Os}} | Architecture: {{.Architecture}}'
 
-      # Container vulnerability and secret scan
+      - name: Verify operating system and Python version
+        run: |
+          docker run --rm \
+            --entrypoint cat \
+            "${IMAGE_NAME}" \
+            /etc/os-release
+
+          docker run --rm \
+            --entrypoint python \
+            "${IMAGE_NAME}" \
+            --version
+
+      # ------------------------------------------------------
+      # TRIVY VULNERABILITY AND SECRET SCANNING
+      # ------------------------------------------------------
 
       - name: Trivy vulnerability scan
         id: trivy-scan
@@ -264,16 +300,20 @@ jobs:
           image-ref: ${{ env.IMAGE_NAME }}
           scanners: vuln,secret
           format: json
-          output: reports/security/trivy-report.json
+          output: ${{ runner.temp }}/trivy-raw.json
           severity: HIGH,CRITICAL
           exit-code: "1"
           ignore-unfixed: false
           timeout: "20m"
 
-      # Display findings even if Trivy fails
+      # ------------------------------------------------------
+      # SANITIZED SECURITY REPORT AND WORKFLOW SUMMARY
+      # ------------------------------------------------------
 
-      - name: Display Trivy security findings
+      - name: Generate sanitized Trivy security report
         if: always()
+        env:
+          TRIVY_RAW_REPORT: ${{ runner.temp }}/trivy-raw.json
         run: |
           python3 - <<'PY'
           import json
@@ -281,179 +321,213 @@ jobs:
           from collections import Counter
           from pathlib import Path
 
-          path = Path("reports/security/trivy-report.json")
+          source = Path(os.environ["TRIVY_RAW_REPORT"])
+          destination = Path(
+              "reports/security/trivy-report.json"
+          )
 
-          if not path.exists():
+          if not source.exists():
               print("Trivy report unavailable.")
 
-              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              with open(
+                  os.environ["GITHUB_STEP_SUMMARY"], "a"
+              ) as summary:
                   summary.write(
                       "## Trivy Security Report\n\n"
                       "Report unavailable. Inspect scan logs.\n"
                   )
 
-              raise SystemExit(0)
-
-          report = json.loads(path.read_text())
-
-          severity_counts = Counter()
-          vulnerability_count = 0
-          secret_count = 0
-          rows = []
-
-          def safe_cell(value):
-              return (
-                  str(value or "-")
-                  .replace("|", "\\|")
-                  .replace("\n", " ")
-                  .replace("\r", " ")
-              )
-
-          print("=" * 70)
-          print("THREATLOG CONTAINER SECURITY REPORT")
-          print("=" * 70)
-
-          for result in report.get("Results", []):
-              target = result.get("Target", "Unknown")
-
-              print("\nTarget:", target)
-
-              for vuln in result.get("Vulnerabilities") or []:
-                  vulnerability_count += 1
-
-                  severity = vuln.get("Severity", "UNKNOWN")
-                  severity_counts[severity] += 1
-
-                  vulnerability_id = vuln.get("VulnerabilityID", "-")
-                  package = vuln.get("PkgName", "-")
-                  installed = vuln.get("InstalledVersion", "-")
-                  fixed = vuln.get("FixedVersion") or "Unavailable"
-
-                  print("-" * 60)
-                  print("Vulnerability:", vulnerability_id)
-                  print("Severity:", severity)
-                  print("Package:", package)
-                  print("Installed:", installed)
-                  print("Fixed:", fixed)
-
-                  rows.append([
-                      vulnerability_id,
-                      severity,
-                      package,
-                      installed,
-                      fixed,
-                  ])
-
-              for secret in result.get("Secrets") or []:
-                  secret_count += 1
-
-                  # Never print the detected secret value.
-                  print("Secret rule:", secret.get("RuleID"))
-                  print("Severity:", secret.get("Severity"))
-
-          print("\n" + "=" * 70)
-          print("SECURITY SCAN SUMMARY")
-          print("=" * 70)
-
-          print("Critical:", severity_counts["CRITICAL"])
-          print("High:", severity_counts["HIGH"])
-          print("Total vulnerabilities:", vulnerability_count)
-          print("Secret findings:", secret_count)
-
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-              summary.write("## ThreatLog Container Security\n\n")
-
-              summary.write("| Metric | Count |\n")
-              summary.write("|---|---:|\n")
-              summary.write(
-                  f"| Critical | {severity_counts['CRITICAL']} |\n"
-              )
-              summary.write(
-                  f"| High | {severity_counts['HIGH']} |\n"
-              )
-              summary.write(
-                  f"| Total vulnerabilities | {vulnerability_count} |\n"
-              )
-              summary.write(
-                  f"| Secret findings | {secret_count} |\n\n"
-              )
-
-              if rows:
-                  summary.write("### Vulnerability Details\n\n")
-                  summary.write(
-                      "| Vulnerability | Severity | Package | "
-                      "Installed | Fixed |\n"
-                  )
-                  summary.write("|---|---|---|---|---|\n")
-
-                  for row in rows[:100]:
-                      summary.write(
-                          "| "
-                          + " | ".join(safe_cell(value) for value in row)
-                          + " |\n"
-                      )
-
-                  if len(rows) > 100:
-                      summary.write(
-                          "\nAdditional findings are available in the logs.\n"
-                      )
-
-              elif secret_count == 0:
-                  summary.write(
-                      "\nNo matching findings recorded in the report.\n"
-                  )
-
-              if secret_count:
-                  summary.write(
-                      "\nSecret findings detected. "
-                      "Sensitive values are intentionally omitted.\n"
-                  )
-          PY
-
-      # Create a sanitized artifact without secret values
-
-      - name: Sanitize Trivy report
-        if: always()
-        run: |
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-
-          path = Path("reports/security/trivy-report.json")
-
-          if not path.exists():
-              raise SystemExit(0)
+              raise SystemExit(1)
 
           try:
-              report = json.loads(path.read_text())
+              report = json.loads(source.read_text())
+              severity_counts = Counter()
+              unique_cves = set()
+              vulnerability_count = 0
+              fixable_count = 0
+              unfixed_count = 0
+              secret_count = 0
+              rows = []
+              sanitized_results = []
+
+              def safe_cell(value):
+                  return (
+                      str(value or "-")
+                      .replace("|", "\\|")
+                      .replace("\n", " ")
+                      .replace("\r", " ")
+                      .replace("<", "&lt;")
+                      .replace(">", "&gt;")
+                  )
+
+              print("=" * 70)
+              print("THREATLOG CONTAINER SECURITY REPORT")
+              print("=" * 70)
 
               for result in report.get("Results", []):
-                  secrets = result.get("Secrets") or []
+                  target = result.get("Target", "Unknown")
+                  clean_vulnerabilities = []
+                  clean_secrets = []
 
-                  result["Secrets"] = [
-                      {
-                          "RuleID": item.get("RuleID"),
-                          "Category": item.get("Category"),
-                          "Severity": item.get("Severity"),
-                          "StartLine": item.get("StartLine"),
-                          "EndLine": item.get("EndLine"),
-                      }
-                      for item in secrets
-                  ]
+                  print("\nTarget:", target)
 
-              path.write_text(
-                  json.dumps(report, indent=2),
+                  for vuln in result.get("Vulnerabilities") or []:
+                      vulnerability_count += 1
+
+                      severity = vuln.get("Severity", "UNKNOWN")
+                      severity_counts[severity] += 1
+
+                      vuln_id = vuln.get("VulnerabilityID", "-")
+                      package = vuln.get("PkgName", "-")
+                      installed = vuln.get("InstalledVersion", "-")
+                      fixed = vuln.get("FixedVersion") or ""
+
+                      if vuln_id != "-":
+                          unique_cves.add(vuln_id)
+
+                      if fixed:
+                          fixable_count += 1
+                      else:
+                          unfixed_count += 1
+
+                      print("-" * 60)
+                      print("Vulnerability:", vuln_id)
+                      print("Severity:", severity)
+                      print("Package:", package)
+                      print("Installed:", installed)
+                      print("Fixed:", fixed or "Unavailable")
+
+                      rows.append([
+                          vuln_id,
+                          severity,
+                          package,
+                          installed,
+                          fixed or "Unavailable",
+                      ])
+
+                      clean_vulnerabilities.append({
+                          "VulnerabilityID": vuln_id,
+                          "Severity": severity,
+                          "PkgName": package,
+                          "InstalledVersion": installed,
+                          "FixedVersion": fixed,
+                          "Status": vuln.get("Status"),
+                          "PrimaryURL": vuln.get("PrimaryURL"),
+                      })
+
+                  for secret in result.get("Secrets") or []:
+                      secret_count += 1
+
+                      print("Secret rule:", secret.get("RuleID"))
+                      print("Severity:", secret.get("Severity"))
+
+                      clean_secrets.append({
+                          "RuleID": secret.get("RuleID"),
+                          "Category": secret.get("Category"),
+                          "Severity": secret.get("Severity"),
+                          "StartLine": secret.get("StartLine"),
+                          "EndLine": secret.get("EndLine"),
+                      })
+
+                  sanitized_results.append({
+                      "Target": target,
+                      "Class": result.get("Class"),
+                      "Type": result.get("Type"),
+                      "Vulnerabilities": clean_vulnerabilities,
+                      "Secrets": clean_secrets,
+                  })
+
+              statistics = {
+                  "critical": severity_counts["CRITICAL"],
+                  "high": severity_counts["HIGH"],
+                  "total_vulnerabilities": vulnerability_count,
+                  "unique_vulnerability_ids": len(unique_cves),
+                  "fixable": fixable_count,
+                  "no_fix_reported": unfixed_count,
+                  "secret_findings": secret_count,
+              }
+
+              sanitized_report = {
+                  "SchemaVersion": report.get("SchemaVersion"),
+                  "ArtifactName": report.get("ArtifactName"),
+                  "ArtifactType": report.get("ArtifactType"),
+                  "Statistics": statistics,
+                  "Results": sanitized_results,
+              }
+
+              destination.write_text(
+                  json.dumps(sanitized_report, indent=2),
                   encoding="utf-8",
               )
 
-              print("Secret values removed from report.")
+              print("\n" + "=" * 70)
+              print("SECURITY SCAN SUMMARY")
+              print("=" * 70)
 
-          except Exception:
-              path.unlink(missing_ok=True)
-              raise
+              for key, value in statistics.items():
+                  print(f"{key}: {value}")
+
+              with open(
+                  os.environ["GITHUB_STEP_SUMMARY"], "a"
+              ) as summary:
+
+                  summary.write(
+                      "## ThreatLog Container Security\n\n"
+                  )
+
+                  summary.write("| Metric | Count |\n")
+                  summary.write("|---|---:|\n")
+
+                  for key, value in statistics.items():
+                      label = key.replace("_", " ").title()
+                      summary.write(f"| {label} | {value} |\n")
+
+                  if rows:
+                      summary.write(
+                          "\n### Vulnerability Details\n\n"
+                      )
+
+                      summary.write(
+                          "| Vulnerability | Severity | Package | "
+                          "Installed | Fixed |\n"
+                      )
+
+                      summary.write("|---|---|---|---|---|\n")
+
+                      for row in rows[:100]:
+                          summary.write(
+                              "| "
+                              + " | ".join(
+                                  safe_cell(value) for value in row
+                              )
+                              + " |\n"
+                          )
+
+                      if len(rows) > 100:
+                          summary.write(
+                              "\nSee the sanitized artifact "
+                              "for additional findings.\n"
+                          )
+
+                  if secret_count:
+                      summary.write(
+                          "\nSecret findings detected. "
+                          "Sensitive values are omitted.\n"
+                      )
+
+                  if not vulnerability_count and not secret_count:
+                      summary.write(
+                          "\nNo matching security findings.\n"
+                      )
+
+          finally:
+              source.unlink(missing_ok=True)
+
           PY
 
-      # Generate Software Bill of Materials
+      # ------------------------------------------------------
+      # SOFTWARE BILL OF MATERIALS
+      # ------------------------------------------------------
 
       - name: Generate CycloneDX SBOM
         if: ${{ !cancelled() }}
@@ -466,12 +540,19 @@ jobs:
           exit-code: "0"
           timeout: "20m"
 
-      # Run container only after security checks pass
+      # ------------------------------------------------------
+      # HARDENED CONTAINER EXECUTION
+      # Runs only after preceding security steps succeed
+      # ------------------------------------------------------
 
       - name: Start hardened container
         run: |
           docker volume create threatlog-ci-data
           docker volume create threatlog-ci-reports
+
+          THREATLOG_SECRET="$(openssl rand -hex 32)"
+
+          echo "::add-mask::${THREATLOG_SECRET}"
 
           docker run -d \
             --name threatlog-ci \
@@ -483,11 +564,15 @@ jobs:
             --cpus 1 \
             --pids-limit 100 \
             --user 10001:10001 \
-            -e THREATLOG_SECRET="$(openssl rand -hex 32)" \
+            -e THREATLOG_SECRET="${THREATLOG_SECRET}" \
             -v threatlog-ci-data:/app/data \
             -v threatlog-ci-reports:/app/reports \
             -p 127.0.0.1:8080:8000 \
             "${IMAGE_NAME}"
+
+      # ------------------------------------------------------
+      # CONTAINER RUNTIME TESTING
+      # ------------------------------------------------------
 
       - name: Container smoke tests
         run: |
@@ -503,7 +588,14 @@ jobs:
 
       - name: Verify read-only filesystem
         run: |
-          if docker exec threatlog-ci touch /app/security-test.txt; then
+          READ_ONLY="$(docker inspect \
+            --format='{{.HostConfig.ReadonlyRootfs}}' \
+            threatlog-ci)"
+
+          test "${READ_ONLY}" = "true"
+
+          if docker exec threatlog-ci \
+            touch /app/security-test.txt; then
             echo "ERROR: Root filesystem is writable"
             exit 1
           fi
@@ -518,14 +610,37 @@ jobs:
           docker exec threatlog-ci \
             rm /app/data/security-test.txt
 
-      - name: Verify dropped capabilities
+          echo "Data directory is writable"
+
+      - name: Verify writable reports directory
+        run: |
+          docker exec threatlog-ci \
+            touch /app/reports/security-test.txt
+
+          docker exec threatlog-ci \
+            rm /app/reports/security-test.txt
+
+          echo "Reports directory is writable"
+
+      - name: Verify dropped Linux capabilities
         run: |
           CAPABILITIES="$(docker exec threatlog-ci \
-            sh -c 'grep CapEff /proc/self/status' | awk '{print $2}')"
+            sh -c 'grep CapEff /proc/self/status' \
+            | awk '{print $2}')"
 
           echo "Effective capabilities: ${CAPABILITIES}"
 
           test "${CAPABILITIES}" = "0000000000000000"
+
+      - name: Verify no-new-privileges
+        run: |
+          PRIVILEGES="$(docker exec threatlog-ci \
+            sh -c 'grep NoNewPrivs /proc/self/status' \
+            | awk '{print $2}')"
+
+          echo "NoNewPrivs: ${PRIVILEGES}"
+
+          test "${PRIVILEGES}" = "1"
 
       - name: Verify CLI execution
         run: |
@@ -543,11 +658,28 @@ jobs:
           curl --fail --silent --show-error \
             http://127.0.0.1:8080/api/health
 
+      # ------------------------------------------------------
+      # FAILURE DIAGNOSTICS
+      # ------------------------------------------------------
+
       - name: Container diagnostics
         if: failure()
         run: |
           docker ps -a
-          docker logs threatlog-ci || true
+
+          if docker container inspect threatlog-ci \
+            >/dev/null 2>&1; then
+
+            docker logs --tail 100 threatlog-ci
+
+          else
+            echo "Container was not started."
+            echo "Inspect preceding security checks."
+          fi
+
+      # ------------------------------------------------------
+      # SECURITY ARTIFACTS
+      # ------------------------------------------------------
 
       - name: Upload container security reports
         if: always()
@@ -560,16 +692,33 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
-      - name: Clean up container
-        if: always()
-        run: |
-          docker rm -f threatlog-ci || true
-          docker volume rm threatlog-ci-data || true
-          docker volume rm threatlog-ci-reports || true
+      # ------------------------------------------------------
+      # CLEANUP
+      # ------------------------------------------------------
 
-  # ==========================================
+      - name: Clean up container and temporary reports
+        if: always()
+        env:
+          TRIVY_RAW_REPORT: ${{ runner.temp }}/trivy-raw.json
+        run: |
+          if docker container inspect threatlog-ci \
+            >/dev/null 2>&1; then
+            docker rm -f threatlog-ci
+          fi
+
+          for volume in threatlog-ci-data threatlog-ci-reports
+          do
+            if docker volume inspect "$volume" \
+              >/dev/null 2>&1; then
+              docker volume rm "$volume"
+            fi
+          done
+
+          rm -f "${TRIVY_RAW_REPORT}"
+
+  # ==========================================================
   # JOB 5: FINAL SECURITY GATE
-  # ==========================================
+  # ==========================================================
 
   security-gate:
     name: Final Security Gate
@@ -585,12 +734,14 @@ jobs:
       - container-security
 
     steps:
+
       - name: Verify all security gates
         env:
           QUALITY: ${{ needs.quality-and-tests.result }}
           APPLICATION: ${{ needs.application-security.result }}
           SECRETS: ${{ needs.secret-scanning.result }}
           CONTAINER: ${{ needs.container-security.result }}
+
         run: |
           echo "=========================================="
           echo "THREATLOG DEVSECOPS SECURITY GATE"
